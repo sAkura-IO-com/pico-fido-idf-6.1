@@ -38,6 +38,7 @@
 #include "mbedtls/gcm.h"
 #include "mbedtls/hkdf.h"
 #include "mbedtls/md.h"
+#include "mbedtls4_x509write.h"
 #include "mbedtls/pk.h"
 #include "mbedtls/constant_time.h"
 #include "mbedtls/x509_csr.h"
@@ -317,21 +318,16 @@ static int cbor_vendor_generic(uint8_t cmd, const uint8_t *data, size_t len) {
                 mbedtls_ecdsa_free(&ekey);
                 CBOR_ERROR(CTAP2_ERR_PROCESSING);
             }
-            mbedtls_x509write_csr ctx;
-            mbedtls_x509write_csr_init(&ctx);
-            snprintf((char *) buffer, sizeof(buffer), "C=ES,O=Pico Keys,OU=Authenticator Attestation,CN=Pico Fido EE Serial %s", pico_serial_str);
-            mbedtls_x509write_csr_set_subject_name(&ctx, (char *) buffer);
-            mbedtls_pk_context key;
-            mbedtls_pk_init(&key);
-            key.pk_info = mbedtls_pk_info_from_type(MBEDTLS_PK_ECKEY);
-            key.pk_ctx = &ekey;
-            mbedtls_x509write_csr_set_key(&ctx, &key);
-            mbedtls_x509write_csr_set_md_alg(&ctx, MBEDTLS_MD_SHA256);
-            mbedtls_x509write_csr_set_extension(&ctx, "\x2B\x06\x01\x04\x01\x82\xE5\x1C\x01\x01\x04", 0xB, 0, aaguid, sizeof(aaguid));
-            ret = mbedtls_x509write_csr_der(&ctx, buffer, sizeof(buffer), random_fill_iterator, NULL);
+            ret = mbedtls4_x509write_csr(&ekey, aaguid, sizeof(aaguid),
+                                         buffer, sizeof(buffer),
+                                         random_fill_iterator, NULL);
             mbedtls_ecdsa_free(&ekey);
+            if (ret > 0) {
+                /* The compat writer emits forward; the caller reads from the
+                 * buffer tail (buffer + sizeof(buffer) - ret). */
+                memmove(buffer + sizeof(buffer) - (size_t)ret, buffer, (size_t)ret);
+            }
             if (ret <= 0) {
-                mbedtls_x509write_csr_free(&ctx);
                 CBOR_ERROR(CTAP2_ERR_PROCESSING);
             }
             CBOR_CHECK(cbor_encoder_create_map(&encoder, &mapEncoder, 1));

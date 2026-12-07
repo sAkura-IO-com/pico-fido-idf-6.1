@@ -16,6 +16,7 @@
  */
 
 #include "picokeys.h"
+#include "mbedtls4_hmac.h"
 #include "serial.h"
 #include "pico_time.h"
 #include "mbedtls/chachapoly.h"
@@ -345,7 +346,7 @@ static int credential_silent_tag(const uint8_t *cred_id, size_t cred_id_len, con
     mbedtls_sha256_finish(&ctx, outk);
     mbedtls_sha256_free(&ctx);
 
-    return mbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), outk, CRED_SILENT_HMAC_LEN, cred_id, cred_id_len - CRED_SILENT_TAG_LEN, outk);
+    return mbedtls4_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), outk, CRED_SILENT_HMAC_LEN, cred_id, cred_id_len - CRED_SILENT_TAG_LEN, outk);
 }
 
 int credential_verify(uint8_t *cred_id, size_t cred_id_len, const uint8_t *rp_id_hash, bool silent) {
@@ -881,10 +882,10 @@ int credential_derive_hmac_key(const uint8_t *cred_id, size_t cred_id_len, uint8
     }
     const mbedtls_md_info_t *md_info = mbedtls_md_info_from_type(MBEDTLS_MD_SHA512);
 
-    mbedtls_md_hmac(md_info, outk, 32, (uint8_t *) "SLIP-0022", 9, outk);
-    mbedtls_md_hmac(md_info, outk, 32, (uint8_t *) cred_id, CRED_PROTO_LEN, outk);
-    mbedtls_md_hmac(md_info, outk, 32, (uint8_t *) "hmac-secret", 11, outk);
-    mbedtls_md_hmac(md_info, outk, 32, cred_id, cred_id_len, outk);
+    mbedtls4_md_hmac(md_info, outk, 32, (uint8_t *) "SLIP-0022", 9, outk);
+    mbedtls4_md_hmac(md_info, outk, 32, (uint8_t *) cred_id, CRED_PROTO_LEN, outk);
+    mbedtls4_md_hmac(md_info, outk, 32, (uint8_t *) "hmac-secret", 11, outk);
+    mbedtls4_md_hmac(md_info, outk, 32, cred_id, cred_id_len, outk);
     return 0;
 }
 
@@ -896,9 +897,9 @@ int credential_derive_chacha_key(uint8_t *outk, const uint8_t *proto) {
     }
     const mbedtls_md_info_t *md_info = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
 
-    mbedtls_md_hmac(md_info, outk, 32, (uint8_t *) "SLIP-0022", 9, outk);
-    mbedtls_md_hmac(md_info, outk, 32, (uint8_t *) (proto ? proto : (const uint8_t *)CRED_PROTO), CRED_PROTO_LEN, outk);
-    mbedtls_md_hmac(md_info, outk, 32, (uint8_t *) "Encryption key", 14, outk);
+    mbedtls4_md_hmac(md_info, outk, 32, (uint8_t *) "SLIP-0022", 9, outk);
+    mbedtls4_md_hmac(md_info, outk, 32, (uint8_t *) (proto ? proto : (const uint8_t *)CRED_PROTO), CRED_PROTO_LEN, outk);
+    mbedtls4_md_hmac(md_info, outk, 32, (uint8_t *) "Encryption key", 14, outk);
     return 0;
 }
 
@@ -910,10 +911,10 @@ int credential_derive_large_blob_key(const uint8_t *cred_id, size_t cred_id_len,
     }
     const mbedtls_md_info_t *md_info = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
 
-    mbedtls_md_hmac(md_info, outk, 32, (uint8_t *) "SLIP-0022", 9, outk);
-    mbedtls_md_hmac(md_info, outk, 32, (uint8_t *) cred_id, CRED_PROTO_LEN, outk);
-    mbedtls_md_hmac(md_info, outk, 32, (uint8_t *) "largeBlobKey", 12, outk);
-    mbedtls_md_hmac(md_info, outk, 32, cred_id, cred_id_len, outk);
+    mbedtls4_md_hmac(md_info, outk, 32, (uint8_t *) "SLIP-0022", 9, outk);
+    mbedtls4_md_hmac(md_info, outk, 32, (uint8_t *) cred_id, CRED_PROTO_LEN, outk);
+    mbedtls4_md_hmac(md_info, outk, 32, (uint8_t *) "largeBlobKey", 12, outk);
+    mbedtls4_md_hmac(md_info, outk, 32, cred_id, cred_id_len, outk);
     return 0;
 }
 
@@ -921,15 +922,15 @@ int credential_derive_resident(const uint8_t *cred_id, size_t cred_id_len, uint8
     memset(outk, 0, CRED_RESIDENT_LEN);
     const mbedtls_md_info_t *md_info = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
     uint8_t *cred_idr = outk + CRED_RESIDENT_HEADER_LEN;
-    mbedtls_md_hmac(md_info, cred_idr, 32, pico_serial.id, sizeof(pico_serial.id), outk);
+    mbedtls4_md_hmac(md_info, cred_idr, 32, pico_serial.id, sizeof(pico_serial.id), outk);
     memcpy(outk + 4, CRED_PROTO_RESIDENT, CRED_PROTO_RESIDENT_LEN);
     outk[4 + CRED_PROTO_RESIDENT_LEN] = 0x00;
     outk[4 + CRED_PROTO_RESIDENT_LEN + 1] = 0x00;
 
-    mbedtls_md_hmac(md_info, cred_idr, 32, (uint8_t *) "SLIP-0022", 9, cred_idr);
-    mbedtls_md_hmac(md_info, cred_idr, 32, (uint8_t *) cred_id, CRED_PROTO_LEN, cred_idr);
-    mbedtls_md_hmac(md_info, cred_idr, 32, (uint8_t *) "resident", 8, cred_idr);
-    mbedtls_md_hmac(md_info, cred_idr, 32, cred_id, cred_id_len, cred_idr);
+    mbedtls4_md_hmac(md_info, cred_idr, 32, (uint8_t *) "SLIP-0022", 9, cred_idr);
+    mbedtls4_md_hmac(md_info, cred_idr, 32, (uint8_t *) cred_id, CRED_PROTO_LEN, cred_idr);
+    mbedtls4_md_hmac(md_info, cred_idr, 32, (uint8_t *) "resident", 8, cred_idr);
+    mbedtls4_md_hmac(md_info, cred_idr, 32, cred_id, cred_id_len, cred_idr);
     return 0;
 }
 

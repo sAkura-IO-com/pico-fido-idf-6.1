@@ -16,6 +16,7 @@
  */
 
 #include <stdio.h>
+#include "mbedtls4_hmac.h"
 #include "picokeys.h"
 #include "serial.h"
 #include "button.h"
@@ -1021,7 +1022,7 @@ static int cmd_otp(void) {
                         chal_len--;
                     }
                 }
-                mbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA1), aes_key, sizeof(aes_key), apdu.data, chal_len, res_APDU);
+                mbedtls4_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA1), aes_key, sizeof(aes_key), apdu.data, chal_len, res_APDU);
                 mbedtls_platform_zeroize(aes_key, sizeof(aes_key));
                 if (ret == 0) {
                     res_APDU_size = 20;

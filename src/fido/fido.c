@@ -16,6 +16,7 @@
  */
 
 #include "picokeys.h"
+#include "mbedtls4_hmac.h"
 #include "button.h"
 #include "fido.h"
 #include "led/led.h"
@@ -29,6 +30,7 @@
 #include "mbedtls/hkdf.h"
 #include "mbedtls/constant_time.h"
 #include "mbedtls/sha256.h"
+#include "mbedtls4_x509write.h"
 #if defined(USB_ITF_CCID)
 #include "ccid/ccid.h"
 #endif
@@ -202,33 +204,21 @@ int fido_load_key(int curve, const uint8_t *cred_id, mbedtls_ecp_keypair *key) {
 }
 
 static int x509_create_cert(mbedtls_ecdsa_context *ecdsa, uint8_t *buffer, size_t buffer_size) {
-    mbedtls_x509write_cert ctx;
-    mbedtls_x509write_crt_init(&ctx);
-    mbedtls_x509write_crt_set_version(&ctx, MBEDTLS_X509_CRT_VERSION_3);
-    mbedtls_x509write_crt_set_validity(&ctx, "20220901000000", "20720831235959");
-    mbedtls_x509write_crt_set_issuer_name(&ctx, "C=ES,O=Pico HSM,CN=Pico FIDO");
-    mbedtls_x509write_crt_set_subject_name(&ctx, "C=ES,O=Pico HSM,CN=Pico FIDO");
+    /* Mbed TLS 4.x removed the x509write module; use the compat DER writer.
+     * The caller expects the DER to sit at the *end* of the buffer
+     * (cert + sizeof(cert) - ret), matching mbedtls_x509write_crt_der, so emit
+     * into the front and move the result to the tail. */
     uint8_t serial[16];
     random_fill_buffer(BYTE_ARRAY(serial, sizeof(serial)));
-    mbedtls_x509write_crt_set_serial_raw(&ctx, serial, sizeof(serial));
-    mbedtls_pk_context key;
-    mbedtls_pk_init(&key);
-    key.pk_info = mbedtls_pk_info_from_type(MBEDTLS_PK_ECKEY);
-    key.pk_ctx = ecdsa;
-    mbedtls_x509write_crt_set_subject_key(&ctx, &key);
-    mbedtls_x509write_crt_set_issuer_key(&ctx, &key);
-    mbedtls_x509write_crt_set_md_alg(&ctx, MBEDTLS_MD_SHA256);
-    mbedtls_x509write_crt_set_basic_constraints(&ctx, 0, 0);
-    mbedtls_x509write_crt_set_subject_key_identifier(&ctx);
-    mbedtls_x509write_crt_set_authority_key_identifier(&ctx);
-    mbedtls_x509write_crt_set_key_usage(&ctx,
-                                        MBEDTLS_X509_KU_DIGITAL_SIGNATURE |
-                                        MBEDTLS_X509_KU_KEY_CERT_SIGN);
-    int ret = mbedtls_x509write_crt_der(&ctx, buffer, buffer_size, random_fill_iterator, NULL);
-    mbedtls_x509write_crt_free(&ctx);
-    /* pk cannot be freed, as it is freed later */
-    //mbedtls_pk_free(&key);
-    return ret;
+    int len = mbedtls4_x509write_selfsigned_cert(ecdsa, serial, sizeof(serial),
+                                                 "20220901000000", "20720831235959",
+                                                 buffer, buffer_size,
+                                                 random_fill_iterator, NULL);
+    if (len <= 0) {
+        return len;
+    }
+    memmove(buffer + buffer_size - (size_t)len, buffer, (size_t)len);
+    return len;
 }
 
 int load_keydev(uint8_t key[32]) {
@@ -245,7 +235,7 @@ int load_keydev(uint8_t key[32]) {
         uint32_t fid_size = file_get_size(ef_keydev);
         if (fid_size == 32) {
             memcpy(key, file_get_data(ef_keydev), 32);
-            if (otp_key_1 && aes_decrypt(CONST_BYTE_ARRAY(otp_key_1, 32), NULL, PICOKEYS_AES_MODE_CBC, BYTE_ARRAY(key, 32)) != PICOKEYS_OK) {
+            if (otp_key_1 && picokeys_aes_decrypt(CONST_BYTE_ARRAY(otp_key_1, 32), NULL, PICOKEYS_AES_MODE_CBC, BYTE_ARRAY(key, 32)) != PICOKEYS_OK) {
                 return PICOKEYS_EXEC_ERROR;
             }
         }
@@ -277,7 +267,7 @@ int load_keydev(uint8_t key[32]) {
                 }
                 uint8_t kbase[32];
                 derive_kbase(kbase);
-                int ret = aes_decrypt(CONST_BYTE_ARRAY(kbase, 32), pico_serial_hash, PICOKEYS_AES_MODE_CBC, BYTE_ARRAY(key, 32));
+                int ret = picokeys_aes_decrypt(CONST_BYTE_ARRAY(kbase, 32), pico_serial_hash, PICOKEYS_AES_MODE_CBC, BYTE_ARRAY(key, 32));
                 if (ret != PICOKEYS_OK) {
                     mbedtls_platform_zeroize(kbase, sizeof(kbase));
                     return PICOKEYS_EXEC_ERROR;
@@ -324,7 +314,7 @@ int verify_key(const uint8_t *appId, const uint8_t *keyHandle, mbedtls_ecp_keypa
     uint8_t key_base[CTAP_APPID_SIZE + KEY_PATH_LEN];
     memcpy(key_base, appId, CTAP_APPID_SIZE);
     memcpy(key_base + CTAP_APPID_SIZE, keyHandle, KEY_PATH_LEN);
-    ret = mbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), d, 32, key_base, sizeof(key_base), hmac);
+    ret = mbedtls4_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), d, 32, key_base, sizeof(key_base), hmac);
     mbedtls_platform_zeroize(d, sizeof(d));
     return mbedtls_ct_memcmp(keyHandle + KEY_PATH_LEN, hmac, sizeof(hmac));
 }
@@ -355,7 +345,7 @@ int derive_key(const uint8_t *app_id, bool new_key, uint8_t *key_handle, int cur
         uint8_t key_base[CTAP_APPID_SIZE + KEY_PATH_LEN];
         memcpy(key_base, app_id, CTAP_APPID_SIZE);
         memcpy(key_base + CTAP_APPID_SIZE, key_handle, KEY_PATH_LEN);
-        if ((r = mbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), outk, 32, key_base, sizeof(key_base), key_handle + 32)) != 0) {
+        if ((r = mbedtls4_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), outk, 32, key_base, sizeof(key_base), key_handle + 32)) != 0) {
             mbedtls_platform_zeroize(outk, sizeof(outk));
             return r;
         }
@@ -386,7 +376,7 @@ int encrypt_keydev_f1(const uint8_t keydev[32]) {
     memcpy(kdata + 1, keydev, 32);
     uint8_t kbase[32];
     derive_kbase(kbase);
-    int ret = aes_encrypt(CONST_BYTE_ARRAY(kbase, 32), pico_serial_hash, PICOKEYS_AES_MODE_CBC, BYTE_ARRAY(kdata + 1, 32));
+    int ret = picokeys_aes_encrypt(CONST_BYTE_ARRAY(kbase, 32), pico_serial_hash, PICOKEYS_AES_MODE_CBC, BYTE_ARRAY(kdata + 1, 32));
     mbedtls_platform_zeroize(kbase, sizeof(kbase));
     if (ret != PICOKEYS_OK) {
         return ret;

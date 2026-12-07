@@ -63,7 +63,7 @@ static int encrypt_dev_state_block(const file_t *ef_dev_state, dev_state_t state
     }
 
     memcpy(output + CRED_STORE_STATE_SIZE, file_get_data(ef_dev_state) + dev_state_offset, CRED_STORE_STATE_SIZE);
-    ret = aes_encrypt(CONST_BYTE_ARRAY(key, sizeof(key)), output, PICOKEYS_AES_MODE_CBC, BYTE_ARRAY(output + CRED_STORE_STATE_SIZE, CRED_STORE_STATE_SIZE));
+    ret = picokeys_aes_encrypt(CONST_BYTE_ARRAY(key, sizeof(key)), output, PICOKEYS_AES_MODE_CBC, BYTE_ARRAY(output + CRED_STORE_STATE_SIZE, CRED_STORE_STATE_SIZE));
 
 cleanup:
     mbedtls_platform_zeroize(key, sizeof(key));

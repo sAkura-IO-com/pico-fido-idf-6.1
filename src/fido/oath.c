@@ -16,6 +16,7 @@
  */
 
 #include "picokeys.h"
+#include "mbedtls4_hmac.h"
 #include "serial.h"
 #include "fido.h"
 #include "apdu.h"
@@ -878,7 +879,7 @@ static int cmd_set_code(void) {
         return SW_INCORRECT_PARAMS();
     }
     uint8_t hmac[64];
-    int r = mbedtls_md_hmac(md_info, key.data + 1, key.len - 1, chal.data, chal.len, hmac);
+    int r = mbedtls4_md_hmac(md_info, key.data + 1, key.len - 1, chal.data, chal.len, hmac);
     if (r != 0) {
         return SW_EXEC_ERROR();
     }
@@ -1040,7 +1041,7 @@ static int cmd_validate(void) {
         return SW_INCORRECT_PARAMS();
     }
     uint8_t hmac[64];
-    int ret = mbedtls_md_hmac(md_info, key.data + 1, key.len - 1, challenge, sizeof(challenge), hmac);
+    int ret = mbedtls4_md_hmac(md_info, key.data + 1, key.len - 1, challenge, sizeof(challenge), hmac);
     if (ret != 0) {
         mbedtls_platform_zeroize(key.data, key.len);
         free(key.data);
@@ -1056,7 +1057,7 @@ static int cmd_validate(void) {
         free(key.data);
         return SW_DATA_INVALID();
     }
-    ret = mbedtls_md_hmac(md_info, key.data + 1, key.len - 1, chal.data, chal.len, hmac);
+    ret = mbedtls4_md_hmac(md_info, key.data + 1, key.len - 1, chal.data, chal.len, hmac);
     if (ret != 0) {
         mbedtls_platform_zeroize(key.data, key.len);
         free(key.data);
@@ -1082,7 +1083,7 @@ int calculate_oath(uint8_t truncate, const uint8_t *key, size_t key_len, const u
         return SW_INCORRECT_PARAMS();
     }
     uint8_t hmac[64];
-    int r = mbedtls_md_hmac(md_info, key + 2, key_len - 2, chal, chal_len, hmac);
+    int r = mbedtls4_md_hmac(md_info, key + 2, key_len - 2, chal, chal_len, hmac);
     size_t hmac_size = mbedtls_md_get_size(md_info);
     if (r != 0) {
         return PICOKEYS_EXEC_ERROR;

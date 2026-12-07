@@ -209,7 +209,9 @@ if(NOT ESP_PLATFORM)
         add_executable(fido_object_provider_test
             ${CMAKE_CURRENT_LIST_DIR}/pico-keys-sdk/src/fs/object_crypto_provider.c
             ${CMAKE_CURRENT_LIST_DIR}/src/fido/object_provider.c
-            ${CMAKE_CURRENT_LIST_DIR}/tests/fido_object_provider_test.c
+                        ${CMAKE_CURRENT_LIST_DIR}/components/mbedtls4_compat/src/psa_shim.c
+            ${CMAKE_CURRENT_LIST_DIR}/components/mbedtls4_compat/src/hmac_compat.c
+${CMAKE_CURRENT_LIST_DIR}/tests/fido_object_provider_test.c
         )
         target_include_directories(fido_object_provider_test PRIVATE ${INCLUDES})
         if(MSVC)
@@ -217,12 +219,14 @@ if(NOT ESP_PLATFORM)
         else()
             target_compile_options(fido_object_provider_test PRIVATE -Wall -Wextra -Werror)
         endif()
-        target_link_libraries(fido_object_provider_test PRIVATE mbedtls)
+        target_link_libraries(fido_object_provider_test PRIVATE ${PICOKEYS_MBEDTLS_TARGETS})
         add_test(NAME fido_object_provider_test COMMAND fido_object_provider_test)
 
         add_executable(fido_object_authorization_test
             ${CMAKE_CURRENT_LIST_DIR}/src/fido/object_authorization.c
-            ${CMAKE_CURRENT_LIST_DIR}/tests/fido_object_authorization_test.c
+                        ${CMAKE_CURRENT_LIST_DIR}/components/mbedtls4_compat/src/psa_shim.c
+            ${CMAKE_CURRENT_LIST_DIR}/components/mbedtls4_compat/src/hmac_compat.c
+${CMAKE_CURRENT_LIST_DIR}/tests/fido_object_authorization_test.c
         )
         target_include_directories(fido_object_authorization_test PRIVATE ${INCLUDES})
         if(MSVC)
@@ -230,7 +234,7 @@ if(NOT ESP_PLATFORM)
         else()
             target_compile_options(fido_object_authorization_test PRIVATE -Wall -Wextra -Werror)
         endif()
-        target_link_libraries(fido_object_authorization_test PRIVATE mbedtls)
+        target_link_libraries(fido_object_authorization_test PRIVATE ${PICOKEYS_MBEDTLS_TARGETS})
         add_test(NAME fido_object_authorization_test COMMAND fido_object_authorization_test)
 
         add_executable(fido_resident_container_test
@@ -241,7 +245,9 @@ if(NOT ESP_PLATFORM)
             ${CMAKE_CURRENT_LIST_DIR}/pico-keys-sdk/src/fs/object_store_txn.c
             ${CMAKE_CURRENT_LIST_DIR}/src/fido/object_provider.c
             ${CMAKE_CURRENT_LIST_DIR}/src/fido/resident_container.c
-            ${CMAKE_CURRENT_LIST_DIR}/tests/fido_resident_container_test.c
+                        ${CMAKE_CURRENT_LIST_DIR}/components/mbedtls4_compat/src/psa_shim.c
+            ${CMAKE_CURRENT_LIST_DIR}/components/mbedtls4_compat/src/hmac_compat.c
+${CMAKE_CURRENT_LIST_DIR}/tests/fido_resident_container_test.c
         )
         target_include_directories(fido_resident_container_test PRIVATE ${INCLUDES})
         if(MSVC)
@@ -249,7 +255,7 @@ if(NOT ESP_PLATFORM)
         else()
             target_compile_options(fido_resident_container_test PRIVATE -Wall -Wextra -Werror)
         endif()
-        target_link_libraries(fido_resident_container_test PRIVATE mbedtls)
+        target_link_libraries(fido_resident_container_test PRIVATE ${PICOKEYS_MBEDTLS_TARGETS})
         add_test(NAME fido_resident_container_test COMMAND fido_resident_container_test)
 
         add_executable(fido_oath_container_test
@@ -260,7 +266,9 @@ if(NOT ESP_PLATFORM)
             ${CMAKE_CURRENT_LIST_DIR}/pico-keys-sdk/src/fs/object_store_txn.c
             ${CMAKE_CURRENT_LIST_DIR}/src/fido/object_provider.c
             ${CMAKE_CURRENT_LIST_DIR}/src/fido/oath_container.c
-            ${CMAKE_CURRENT_LIST_DIR}/tests/fido_oath_container_test.c
+                        ${CMAKE_CURRENT_LIST_DIR}/components/mbedtls4_compat/src/psa_shim.c
+            ${CMAKE_CURRENT_LIST_DIR}/components/mbedtls4_compat/src/hmac_compat.c
+${CMAKE_CURRENT_LIST_DIR}/tests/fido_oath_container_test.c
         )
         target_include_directories(fido_oath_container_test PRIVATE ${INCLUDES})
         if(MSVC)
@@ -268,7 +276,7 @@ if(NOT ESP_PLATFORM)
         else()
             target_compile_options(fido_oath_container_test PRIVATE -Wall -Wextra -Werror)
         endif()
-        target_link_libraries(fido_oath_container_test PRIVATE mbedtls)
+        target_link_libraries(fido_oath_container_test PRIVATE ${PICOKEYS_MBEDTLS_TARGETS})
         add_test(NAME fido_oath_container_test COMMAND fido_oath_container_test)
 
         add_executable(fido_otp_container_test
@@ -279,7 +287,9 @@ if(NOT ESP_PLATFORM)
             ${CMAKE_CURRENT_LIST_DIR}/pico-keys-sdk/src/fs/object_store_txn.c
             ${CMAKE_CURRENT_LIST_DIR}/src/fido/object_provider.c
             ${CMAKE_CURRENT_LIST_DIR}/src/fido/otp_container.c
-            ${CMAKE_CURRENT_LIST_DIR}/tests/fido_otp_container_test.c
+                        ${CMAKE_CURRENT_LIST_DIR}/components/mbedtls4_compat/src/psa_shim.c
+            ${CMAKE_CURRENT_LIST_DIR}/components/mbedtls4_compat/src/hmac_compat.c
+${CMAKE_CURRENT_LIST_DIR}/tests/fido_otp_container_test.c
         )
         target_include_directories(fido_otp_container_test PRIVATE ${INCLUDES})
         if(MSVC)
@@ -287,7 +297,7 @@ if(NOT ESP_PLATFORM)
         else()
             target_compile_options(fido_otp_container_test PRIVATE -Wall -Wextra -Werror)
         endif()
-        target_link_libraries(fido_otp_container_test PRIVATE mbedtls)
+        target_link_libraries(fido_otp_container_test PRIVATE ${PICOKEYS_MBEDTLS_TARGETS})
         add_test(NAME fido_otp_container_test COMMAND fido_otp_container_test)
     else()
         target_link_libraries(
